@@ -1,0 +1,7 @@
+/nen
+/bin/
+*.log
+.DS_Store
+
+# agent workspace state: plans are working documents, not source
+/.hermes/

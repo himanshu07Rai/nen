@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nen</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+         background:#0d1117; color:#c9d1d9; margin:0; padding:24px; }
+  h1 { font-size:16px; letter-spacing:.08em; text-transform:uppercase; color:#8b949e; }
+  h2 { font-size:13px; color:#8b949e; margin:24px 0 8px; text-transform:uppercase; }
+  table { border-collapse:collapse; width:100%; }
+  td, th { text-align:left; padding:6px 10px; border-bottom:1px solid #21262d; }
+  th { color:#8b949e; font-weight:500; }
+  .running { color:#3fb950; } .failed { color:#f85149; } .stopped { color:#8b949e; }
+  .high { color:#f85149; } .medium { color:#d29922; } .low { color:#58a6ff; }
+  button { background:#21262d; color:#c9d1d9; border:1px solid #30363d; border-radius:4px;
+           padding:2px 10px; cursor:pointer; font:inherit; }
+  button:hover { background:#30363d; }
+  input { background:#161b22; border:1px solid #30363d; color:#c9d1d9; padding:6px 8px;
+          font:inherit; width:60%; border-radius:4px; }
+  pre { background:#161b22; border:1px solid #21262d; padding:12px; overflow:auto; white-space:pre-wrap; }
+  .muted { color:#6e7681; }
+</style>
+</head>
+<body>
+<h1>nen · container runtime</h1>
+
+<h2>containers</h2>
+<table id="containers"><thead><tr>
+  <th>id</th><th>status</th><th>pid</th><th>exit</th><th>restarts</th><th></th>
+</tr></thead><tbody></tbody></table>
+
+<h2>findings</h2>
+<table id="findings"><thead><tr>
+  <th>severity</th><th>rule</th><th>container</th><th>message</th>
+</tr></thead><tbody></tbody></table>
+
+<h2>pending operations</h2>
+<table id="actions"><thead><tr>
+  <th>id</th><th>op</th><th>container</th><th>reason</th><th></th>
+</tr></thead><tbody></tbody></table>
+
+<h2>ask</h2>
+<input id="q" placeholder="why did web-1 die?">
+<button onclick="ask()">ask</button>
+<pre id="answer" class="muted">no question yet</pre>
+
+<script>
+const el = (tag, text) => { const n = document.createElement(tag); if (text != null) n.textContent = text; return n; };
+
+async function j(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+  return r.status === 204 ? null : r.json();
+}
+
+function row(cells) {
+  const tr = document.createElement("tr");
+  for (const [value, cls] of cells) {
+    const td = el("td", value);
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+  }
+  return tr;
+}
+
+async function loadContainers() {
+  const body = document.querySelector("#containers tbody");
+  body.replaceChildren();
+  for (const c of await j("/v1/containers")) {
+    const tr = row([[c.id], [c.status, c.status], [c.pid], [c.exit_code], [c.restarts]]);
+    const td = el("td");
+    const btn = el("button", c.status === "running" ? "stop" : "start");
+    btn.onclick = async () => {
+      await j(`/v1/containers/${c.id}/${c.status === "running" ? "stop" : "start"}`, {method: "POST"});
+      refresh();
+    };
+    td.appendChild(btn);
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+async function loadFindings() {
+  const body = document.querySelector("#findings tbody");
+  body.replaceChildren();
+  for (const f of await j("/v1/findings")) {
+    body.appendChild(row([[f.severity, f.severity], [f.rule], [f.container_id], [f.message]]));
+  }
+}
+
+async function loadActions() {
+  const body = document.querySelector("#actions tbody");
+  body.replaceChildren();
+  for (const a of await j("/v1/actions")) {
+    const tr = row([[a.id], [a.proposal.op], [a.proposal.container_id], [a.proposal.reason]]);
+    const td = el("td");
+    if (a.status === "pending") {
+      const ok = el("button", "approve");
+      ok.onclick = async () => { await j(`/v1/actions/${a.id}/approve`, {method: "POST"}); refresh(); };
+      const no = el("button", "reject");
+      no.onclick = async () => { await j(`/v1/actions/${a.id}/reject`, {method: "POST"}); refresh(); };
+      td.append(ok, el("span", " "), no);
+    } else {
+      td.textContent = a.status;
+    }
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+async function ask() {
+  const question = document.querySelector("#q").value.trim();
+  const out = document.querySelector("#answer");
+  if (!question) return;
+  out.className = "";
+  out.textContent = "thinking...";
+  try {
+    const a = await j("/v1/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question}),
+    });
+    out.textContent = `[${a.source}] ${a.summary}\n\nlikely cause: ${a.likely_cause || "-"}\n\n` +
+      (a.evidence || []).map(e => "· " + e).join("\n") + "\n\n" +
+      (a.recommendations || []).map(r => "→ " + r).join("\n");
+    refresh();
+  } catch (err) {
+    out.textContent = "error: " + err.message;
+  }
+}
+
+function refresh() {
+  loadContainers().catch(e => console.error(e));
+  loadFindings().catch(e => console.error(e));
+  loadActions().catch(e => console.error(e));
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

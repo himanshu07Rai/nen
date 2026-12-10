@@ -29,10 +29,14 @@ func envOr(key, def string) string {
 	return def
 }
 
+// postMortemWindow is how long the collector keeps sampling a container after
+// it exits, so memory.events (oom_kill) lands in the history.
+const postMortemWindow = 15 * time.Second
+
 func cmdDaemon(args []string) error {
 	fs := flag.NewFlagSet("daemon", flag.ExitOnError)
 	addr := fs.String("addr", envOr("NEN_ADDR", "127.0.0.1:7070"), "listen address")
-	root := fs.String("root", envOr("NEN_ROOT", "/var/lib/nen"), "state directory")
+	root := fs.String("root", envOr("NEN_ROOT", runtime.DefaultRoot), "state directory")
 	interval := fs.Duration("interval", time.Second, "metric sample interval")
 	llmBase := fs.String("llm-base", envOr("NEN_LLM_BASE_URL", "http://127.0.0.1:1234/v1"), "OpenAI-compatible base URL")
 	llmModel := fs.String("llm-model", envOr("NEN_LLM_MODEL", "local-model"), "model name")
@@ -65,12 +69,20 @@ func cmdDaemon(args []string) error {
 			return targets
 		}
 		for _, st := range list {
-			if st.Status != container.StatusRunning || st.PID == 0 {
+			// Keep sampling for a short window after exit: memory.events still
+			// holds the OOM counter, and without that post-mortem sample a crash
+			// is indistinguishable from an unexplained exit 137. The window is
+			// bounded so dead containers cannot evict the live history.
+			if st.Status != container.StatusRunning && time.Since(st.StoppedAt) > postMortemWindow {
+				continue
+			}
+			cg := runtime.CgroupPath(st.ID)
+			if _, err := os.Stat(cg); err != nil {
 				continue
 			}
 			targets = append(targets, metrics.Target{
 				ID:         st.ID,
-				CgroupPath: runtime.CgroupPath(st.ID),
+				CgroupPath: cg,
 				PID:        st.PID,
 			})
 		}

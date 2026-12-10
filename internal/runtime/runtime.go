@@ -15,6 +15,10 @@ const ChildEnv = "NEN_CHILD_SPEC"
 // CgroupRoot is where per-container cgroups live.
 const CgroupRoot = "/sys/fs/cgroup/nen"
 
+// DefaultRoot is the state directory used when NEN_ROOT is unset. The daemon
+// flag and Doctor's rootfs check both derive from it, so they cannot disagree.
+const DefaultRoot = "/var/lib/nen"
+
 // SelfPath is the executable the container init is spawned from. The
 // integration test points this at the built binary, because /proc/self/exe
 // inside a test binary is the test binary, not nen.

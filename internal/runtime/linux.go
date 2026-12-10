@@ -260,7 +260,11 @@ func Doctor() []string {
 		out = append(out, "OK: namespaces available")
 	}
 
-	rootfs := filepath.Join(os.Getenv("NEN_ROOT"), "rootfs", "alpine")
+	root := os.Getenv("NEN_ROOT")
+	if root == "" {
+		root = DefaultRoot
+	}
+	rootfs := filepath.Join(root, "rootfs", "alpine")
 	if _, err := os.Stat(filepath.Join(rootfs, "bin", "sh")); err == nil {
 		out = append(out, "OK: rootfs present at "+rootfs)
 	} else {

@@ -35,6 +35,8 @@ unified hierarchy, and overlayfs. `nen doctor` prints a pass/fail list.
 
 Then open `http://127.0.0.1:7070/` for the same data plus approve/reject buttons.
 
+Deploying to a VPS — build, transfer, systemd, upgrade, troubleshooting: **[DEPLOY.md](DEPLOY.md)**.
+
 ## Operating model
 
 The daemon owns state under `$NEN_ROOT` and listens on loopback. The CLI is a thin HTTP client.

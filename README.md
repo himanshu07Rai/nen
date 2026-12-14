@@ -36,6 +36,10 @@ unified hierarchy, and overlayfs. `nen doctor` prints a pass/fail list.
 Then open `http://127.0.0.1:7070/` for the same data plus approve/reject buttons.
 
 Deploying to a VPS — build, transfer, systemd, upgrade, troubleshooting: **[DEPLOY.md](DEPLOY.md)**.
+How the kernel primitives work — namespaces, cgroups, overlayfs, `pivot_root`, netns:
+**[KERNEL.md](KERNEL.md)**.
+Where every file lives — `/usr/local`, `/var/lib/nen`, `/proc`, `/sys`, `/dev`, `/tmp`:
+**[FILESYSTEM.md](FILESYSTEM.md)**.
 
 ## Operating model
 
